@@ -145,3 +145,20 @@ export async function getBookedSlots(sellerId: string, date: string): Promise<st
     String(typeof row === 'string' ? row : row.scheduled_time).slice(0, 5)
   );
 }
+
+export async function getPropertyTitles(propertyIds: string[]): Promise<Record<string, string>> {
+  if (propertyIds.length === 0) return {};
+
+  const { data, error } = await supabase
+    .from('properties')
+    .select('id, title')
+    .in('id', propertyIds);
+
+  if (error) throw error;
+
+  const map: Record<string, string> = {};
+  for (const row of (data ?? []) as { id: string; title: string }[]) {
+    map[row.id] = row.title;
+  }
+  return map;
+}

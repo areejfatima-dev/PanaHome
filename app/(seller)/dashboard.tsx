@@ -48,6 +48,12 @@ export default function SellerDashboard() {
           </Link>
         </View>
 
+        <Link href="/(seller)/appointment-requests" className="mx-5 mt-3 bg-white border border-surface-container rounded-[18px] p-4 flex-row items-center gap-3">
+          <MaterialIcons name="event-note" size={22} color="#835400" />
+          <Text className="text-primary font-bold flex-1">Appointment Requests</Text>
+          <MaterialIcons name="chevron-right" size={20} color="#44474f" />
+        </Link>
+
         {/* Stats grid */}
         <View className="flex-row flex-wrap px-5 mt-4 gap-3">
           {STATS.map((s) => (

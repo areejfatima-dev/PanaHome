@@ -50,6 +50,7 @@ export default function RootLayout() {
           <Stack.Screen name="(seller)/edit-property" />
           <Stack.Screen name="(seller)/analytics" />
           <Stack.Screen name="(seller)/availability-settings" />
+          <Stack.Screen name="(seller)/appointment-requests" />
           <Stack.Screen name="(seller)/profile" />
           <Stack.Screen name="(seller)/ar-capture" />
           <Stack.Screen name="(seller)/capture-checklist" />
