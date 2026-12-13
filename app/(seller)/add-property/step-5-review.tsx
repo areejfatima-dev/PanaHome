@@ -1,13 +1,43 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
-import { Link } from 'expo-router';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { Link, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useAddPropertyStore } from '@/store/addPropertyStore';
+import { updateProperty } from '@/services/propertyService';
 
 const STEPS = ['Basic', 'Rooms', 'Photos', 'Location', 'Review'];
 const STEP = 5;
 
 export default function Step5Review() {
+  const router = useRouter();
+  const { title, description, propertyType, area, price, address, city, state, floors, propertyId, reset } = useAddPropertyStore();
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const totalRooms = floors.reduce((sum, f) => sum + f.rooms.length, 0);
+  const formattedPrice = price.trim()
+    ? `$${Number(price.replace(/,/g, '')).toLocaleString()}`
+    : '—';
+
+  async function handleSubmit() {
+    if (!propertyId) {
+      setError('Property not saved yet. Please complete the previous steps.');
+      return;
+    }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      await updateProperty(propertyId, { status: 'pending' } as any);
+      setSubmitted(true);
+      reset();
+      setTimeout(() => router.push('/(seller)/dashboard'), 1500);
+    } catch (e: any) {
+      setError(e?.message ?? 'Failed to submit listing. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   if (submitted) {
     return (
@@ -59,10 +89,15 @@ export default function Step5Review() {
           <View className="p-5">
             <View className="flex-row justify-between items-start">
               <View className="flex-1">
-                <Text className="text-primary font-bold text-lg">Modern Glass Penthouse</Text>
-                <Text className="text-on-surface-variant text-xs mt-0.5">3 Beds • 2.5 Baths • 2,400 sq ft</Text>
+                <Text className="text-primary font-bold text-lg">{title || 'Untitled Property'}</Text>
+                <Text className="text-on-surface-variant text-xs mt-0.5">
+                  {propertyType}
+                  {area ? ` • ${area} sq ft` : ''}
+                  {` • ${floors.length} floor${floors.length !== 1 ? 's' : ''}`}
+                  {` • ${totalRooms} room${totalRooms !== 1 ? 's' : ''}`}
+                </Text>
               </View>
-              <Text className="text-secondary font-bold text-lg">$1,250,000</Text>
+              <Text className="text-secondary font-bold text-lg">{formattedPrice}</Text>
             </View>
           </View>
         </View>
@@ -76,11 +111,23 @@ export default function Step5Review() {
               <Text className="text-secondary text-xs font-semibold">Edit</Text>
             </TouchableOpacity>
           </View>
-          <Text className="text-on-surface-variant text-sm leading-5">
-            A stunning example of contemporary architecture, this penthouse offers panoramic views of the
-            skyline with premium finishes throughout. Featuring smart home integration and AR tour
-            compatibility...
-          </Text>
+          <View className="gap-2">
+            <View className="flex-row items-center gap-2">
+              <MaterialIcons name="location-on" size={16} color="#835400" />
+              <Text className="text-on-surface text-sm flex-1">
+                {address || 'No address provided'}
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-2">
+              <MaterialIcons name="place" size={16} color="#835400" />
+              <Text className="text-on-surface-variant text-sm">
+                {[city, state].filter(Boolean).join(', ') || 'No city/state provided'}
+              </Text>
+            </View>
+            <Text className="text-on-surface-variant text-sm leading-5 mt-1">
+              {description || 'No description provided'}
+            </Text>
+          </View>
         </View>
 
         {/* AI privacy check */}
@@ -96,13 +143,30 @@ export default function Step5Review() {
           By submitting, you agree to PanaHome{`'`}s Terms of Service and Listing Verification Guidelines.
         </Text>
 
+        {error ? (
+          <View className="mx-5 mt-4 flex-row items-center gap-2 bg-error-container border border-error/40 rounded-[14px] px-4 py-3">
+            <MaterialIcons name="error-outline" size={18} color="#ba1a1a" />
+            <Text className="text-error text-sm flex-1">{error}</Text>
+          </View>
+        ) : null}
+
         <View className="flex-row gap-3 px-5 mt-6">
           <Link href="/(seller)/add-property/step-4-location" className="flex-1 py-4 border-2 border-primary rounded-full items-center">
             <Text className="text-primary font-semibold">Back</Text>
           </Link>
-          <TouchableOpacity onPress={() => setSubmitted(true)} className="flex-1 py-4 bg-primary rounded-full items-center flex-row justify-center shadow-lg">
-            <MaterialIcons name="send" size={18} color="#fff" style={{ marginRight: 8 }} />
-            <Text className="text-on-primary font-semibold">Submit for Approval</Text>
+          <TouchableOpacity
+            onPress={handleSubmit}
+            disabled={isSubmitting}
+            className={`flex-1 py-4 bg-primary rounded-full items-center flex-row justify-center shadow-lg ${isSubmitting ? 'opacity-60' : ''}`}
+          >
+            {isSubmitting ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <MaterialIcons name="send" size={18} color="#fff" style={{ marginRight: 8 }} />
+                <Text className="text-on-primary font-semibold">Submit for Approval</Text>
+              </>
+            )}
           </TouchableOpacity>
         </View>
       </ScrollView>
