@@ -1,23 +1,95 @@
-import { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { getComplaints, updateComplaintStatus, ComplaintRow } from '@/services/complaintService';
 
 const TABS = ['Open', 'Resolved', 'Dismissed'];
 
+const TAB_STATUS: Record<string, string> = {
+  Open: 'open',
+  Resolved: 'resolved',
+  Dismissed: 'rejected',
+};
+
 const SUMMARY = [
-  { icon: 'report-problem', label: 'Open', value: '12', color: '#ba1a1a' },
-  { icon: 'check-circle', label: 'Resolved', value: '45', color: '#835400' },
-  { icon: 'block', label: 'Dismissed', value: '8', color: '#44474f' },
+  { key: 'open', icon: 'report-problem', label: 'Open', color: '#ba1a1a' },
+  { key: 'resolved', icon: 'check-circle', label: 'Resolved', color: '#835400' },
+  { key: 'dismissed', icon: 'block', label: 'Dismissed', color: '#44474f' },
 ];
+
+function formatDate(value: string) {
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? value : d.toLocaleDateString();
+}
+
+function statusStyles(status: string) {
+  if (status === 'open') return { badge: 'bg-error/10', text: 'text-error' };
+  if (status === 'resolved') return { badge: 'bg-primary/10', text: 'text-primary' };
+  return { badge: 'bg-surface-container-high', text: 'text-on-surface-variant' };
+}
 
 export default function ComplaintManagement() {
   const [tab, setTab] = useState('Open');
-  const [selected, setSelected] = useState(true);
+  const [complaints, setComplaints] = useState<ComplaintRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const rows = await getComplaints();
+        if (active) setComplaints(rows);
+      } catch (e: any) {
+        if (active) setError(e?.message ?? 'Failed to load complaints.');
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function refresh() {
+    setIsLoading(true);
+    setError(null);
+    try {
+      setComplaints(await getComplaints());
+    } catch (e: any) {
+      setError(e?.message ?? 'Failed to load complaints.');
+      setComplaints([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleStatus(id: string, status: 'resolved' | 'rejected') {
+    setBusyId(id);
+    setError(null);
+    try {
+      await updateComplaintStatus(id, status);
+      await refresh();
+    } catch (e: any) {
+      setError(e?.message ?? 'Failed to update complaint.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const counts = {
+    open: complaints.filter((c) => c.status === 'open').length,
+    resolved: complaints.filter((c) => c.status === 'resolved').length,
+    dismissed: complaints.filter((c) => c.status === 'rejected').length,
+  };
+
+  const visible = complaints.filter((c) => c.status === TAB_STATUS[tab]);
+  const emptyLabel = tab === 'Open' ? 'No open complaints' : `No ${tab.toLowerCase()} complaints`;
 
   return (
     <View className="flex-1 bg-background">
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Header */}
         <View className="px-5 pt-6">
           <View className="flex-row justify-between items-center">
             <View>
@@ -30,18 +102,16 @@ export default function ComplaintManagement() {
           </View>
         </View>
 
-        {/* Summary stats */}
         <View className="flex-row gap-3 px-5 mt-5">
           {SUMMARY.map((s) => (
-            <View key={s.label} className="flex-1 bg-white rounded-[18px] shadow-sm border border-surface-container-low p-4 items-center">
+            <View key={s.key} className="flex-1 bg-white rounded-[18px] shadow-sm border border-surface-container-low p-4 items-center">
               <MaterialIcons name={s.icon as any} size={20} color={s.color} />
-              <Text className="text-primary font-bold text-xl mt-1">{s.value}</Text>
+              <Text className="text-primary font-bold text-xl mt-1">{counts[s.key as keyof typeof counts]}</Text>
               <Text className="text-on-surface-variant text-xs">{s.label}</Text>
             </View>
           ))}
         </View>
 
-        {/* Tabs */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-5" contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
           {TABS.map((t) => (
             <TouchableOpacity
@@ -54,57 +124,71 @@ export default function ComplaintManagement() {
           ))}
         </ScrollView>
 
-        {/* Complaint card */}
-        <View className="mx-5 mt-5 bg-white rounded-[20px] shadow-sm border border-surface-container-low p-5">
-          <View className="flex-row items-start justify-between">
-            <View className="flex-row items-center gap-3 flex-1">
-              <View className="w-11 h-11 rounded-full bg-surface-container-high items-center justify-center">
-                <MaterialIcons name="person" size={22} color="#03224d" />
-              </View>
-              <View className="flex-1">
-                <Text className="text-primary font-bold text-[15px]">Sarah Jenkins</Text>
-                <Text className="text-on-surface-variant text-xs">Penthouse B, Skyline Heights</Text>
-              </View>
-            </View>
-            <View className="items-end gap-1">
-              <View className="bg-error/10 px-2.5 py-1 rounded-full">
-                <Text className="text-error text-[10px] font-bold">Critical</Text>
-              </View>
-              <Text className="text-outline text-[10px]">Aging 4d</Text>
-            </View>
+        {error ? (
+          <View className="mx-5 mt-4 flex-row items-center gap-2 bg-error-container border border-error/40 rounded-[14px] px-4 py-3">
+            <MaterialIcons name="error-outline" size={18} color="#ba1a1a" />
+            <Text className="text-error text-sm flex-1">{error}</Text>
           </View>
+        ) : null}
 
-          <View className="mt-4 bg-surface-container-low rounded-[14px] p-4">
-            <Text className="text-on-surface-variant text-sm font-semibold flex-row items-center gap-1">
-              <MaterialIcons name="construction" size={16} color="#835400" /> Structural Leak • Ticket #8842
-            </Text>
-            <Text className="text-on-surface-variant text-sm mt-2 leading-5">
-              Water damage appearing on living room ceiling...
-            </Text>
+        {isLoading ? (
+          <View className="items-center py-12">
+            <ActivityIndicator size="large" color="#03224d" />
+            <Text className="text-on-surface-variant text-sm mt-3">Loading complaints…</Text>
           </View>
+        ) : visible.length === 0 ? (
+          <View className="mx-5 mt-5 bg-white rounded-[20px] shadow-sm border border-surface-container-low p-8 items-center">
+            <MaterialIcons name="inbox" size={40} color="#747780" />
+            <Text className="text-on-surface-variant text-sm mt-3">{emptyLabel}</Text>
+          </View>
+        ) : (
+          visible.map((c) => {
+            const styles = statusStyles(c.status);
+            return (
+              <View key={c.id} className="mx-5 mt-5 bg-white rounded-[20px] shadow-sm border border-surface-container-low p-5">
+                <View className="flex-row items-start justify-between">
+                  <View className="flex-1 pr-3">
+                    <Text className="text-primary font-bold text-[15px]">{c.reason}</Text>
+                    <Text className="text-on-surface-variant text-xs mt-1">
+                      {c.property?.title ? `Property: ${c.property.title}` : 'Property: —'}
+                    </Text>
+                    <Text className="text-outline text-[10px] mt-1">Reported {formatDate(c.created_at)}</Text>
+                  </View>
+                  <View className={`px-2.5 py-1 rounded-full ${styles.badge}`}>
+                    <Text className={`text-[10px] font-bold capitalize ${styles.text}`}>{c.status}</Text>
+                  </View>
+                </View>
 
-          <TouchableOpacity onPress={() => setSelected(!selected)} className="flex-row items-center gap-1 mt-4">
-            <Text className="text-secondary font-semibold text-sm">Details</Text>
-            <MaterialIcons name={selected ? 'expand-less' : 'expand-more'} size={20} color="#835400" />
-          </TouchableOpacity>
+                {c.description ? (
+                  <Text className="text-on-surface-variant text-sm leading-5 mt-3">{c.description}</Text>
+                ) : null}
 
-          {selected && (
-            <View className="mt-3 border-t border-surface-container pt-4">
-              <Text className="text-on-surface-variant text-sm leading-5">
-                Noticed a spreading damp patch on the ceiling directly under the balcony drainage pipe.
-                This occurred after the heavy storm on Tuesday. Possible blockage or seal failure.
-              </Text>
-              <View className="flex-row gap-3 mt-5">
-                <TouchableOpacity className="flex-1 py-3 bg-primary rounded-full items-center">
-                  <Text className="text-on-primary font-semibold text-sm">Resolve</Text>
-                </TouchableOpacity>
-                <TouchableOpacity className="flex-1 py-3 border border-surface-container-highest rounded-full items-center">
-                  <Text className="text-on-surface-variant font-semibold text-sm">Dismiss</Text>
-                </TouchableOpacity>
+                {c.status === 'open' ? (
+                  <View className="flex-row gap-3 mt-5">
+                    <TouchableOpacity
+                      onPress={() => handleStatus(c.id, 'resolved')}
+                      disabled={busyId === c.id}
+                      className={`flex-1 py-3 rounded-full items-center ${busyId === c.id ? 'bg-primary/60' : 'bg-primary'}`}
+                    >
+                      {busyId === c.id ? (
+                        <ActivityIndicator color="#fff" />
+                      ) : (
+                        <Text className="text-on-primary font-semibold text-sm">Resolve</Text>
+                      )}
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleStatus(c.id, 'rejected')}
+                      disabled={busyId === c.id}
+                      className="flex-1 py-3 border border-surface-container-highest rounded-full items-center"
+                    >
+                      <Text className="text-on-surface-variant font-semibold text-sm">Dismiss</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
               </View>
-            </View>
-          )}
-        </View>
+            );
+          })
+        )}
       </ScrollView>
     </View>
   );
