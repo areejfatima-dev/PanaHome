@@ -1,12 +1,22 @@
+import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { Link } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import { getAdminStats, AdminStats } from '@/services/adminService';
 
-const STATS = [
-  { icon: 'real-estate-agent', label: 'Total Properties', value: '14,284', trend: '+12%' },
-  { icon: 'group', label: 'Total Users', value: '892,103', trend: '+8.4%' },
-  { icon: 'fact-check', label: 'Pending Approvals', value: '342', trend: '', warn: true },
-  { icon: 'report-problem', label: 'Open Complaints', value: '18', trend: '', warn: true },
+interface StatCard {
+  icon: string;
+  label: string;
+  key: keyof AdminStats;
+  trend: string;
+  warn?: boolean;
+}
+
+const STAT_CARDS: StatCard[] = [
+  { icon: 'real-estate-agent', label: 'Total Properties', key: 'properties', trend: '+12%' },
+  { icon: 'group', label: 'Total Users', key: 'profiles', trend: '+8.4%' },
+  { icon: 'fact-check', label: 'Pending Approvals', key: 'pendingProperties', trend: '', warn: true },
+  { icon: 'report-problem', label: 'Open Complaints', key: 'openComplaints', trend: '', warn: true },
 ];
 
 const AGENTS = [
@@ -22,6 +32,27 @@ const ACTIVITY = [
 ];
 
 export default function AdminDashboard() {
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = await getAdminStats();
+        if (active) setStats(data);
+      } catch (e: any) {
+        if (active) setError(e?.message ?? 'Failed to load dashboard stats.');
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <View className="flex-1 bg-background">
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120 }}>
@@ -40,9 +71,18 @@ export default function AdminDashboard() {
           </View>
         </View>
 
+        {error ? (
+          <View className="mx-5 mt-4 flex-row items-center gap-2 bg-error-container border border-error/40 rounded-[14px] px-4 py-3">
+            <MaterialIcons name="error-outline" size={18} color="#ba1a1a" />
+            <Text className="text-error text-sm flex-1">{error}</Text>
+          </View>
+        ) : null}
+
         {/* Stats grid */}
         <View className="flex-row flex-wrap px-5 mt-5 gap-3">
-          {STATS.map((s) => (
+          {STAT_CARDS.map((s) => {
+            const value = isLoading ? '…' : stats ? stats[s.key].toLocaleString() : '—';
+            return (
             <View key={s.label} className="flex-1 min-w-[47%] bg-white rounded-[18px] shadow-sm border border-surface-container-low p-4">
               <View className="flex-row items-center justify-between">
                 <View className="w-9 h-9 bg-surface-container-low rounded-[10px] items-center justify-center">
@@ -54,10 +94,11 @@ export default function AdminDashboard() {
                   </View>
                 )}
               </View>
-              <Text className="text-primary font-bold text-2xl mt-3">{s.value}</Text>
+              <Text className="text-primary font-bold text-2xl mt-3">{value}</Text>
               <Text className="text-on-surface-variant text-xs mt-0.5">{s.label}</Text>
             </View>
-          ))}
+            );
+          })}
         </View>
 
         {/* Critical action items */}
