@@ -7,13 +7,14 @@ interface ProfileRow {
   role: 'buyer' | 'seller' | 'admin';
   phone: string | null;
   avatar_url: string | null;
+  is_suspended: boolean;
   created_at: string;
 }
 
 async function fetchProfile(userId: string): Promise<ProfileRow | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('full_name, role, phone, avatar_url, created_at')
+    .select('full_name, role, phone, avatar_url, is_suspended, created_at')
     .eq('id', userId)
     .maybeSingle();
 
@@ -51,6 +52,10 @@ export async function signIn(email: string, password: string): Promise<User | nu
   }
 
   const profile = await fetchProfile(data.user.id);
+  if (profile?.is_suspended) {
+    await supabase.auth.signOut();
+    throw new Error('Your account has been suspended.');
+  }
   return toAppUser(data.user, profile);
 }
 
