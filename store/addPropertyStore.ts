@@ -18,6 +18,10 @@ interface AddPropertyState {
   city: string;
   floors: FloorInput[];
 
+  // Step 4
+  price: string;
+  state: string;
+
   // Step 3
   frontElevationUri: string | null;
   roomCaptureStatuses: RoomCaptureState[];
@@ -30,6 +34,7 @@ interface AddPropertyState {
   // Actions
   setStep1: (data: { title: string; description: string; propertyType: string; area: string }) => void;
   setStep2: (data: { address: string; city: string; floors: FloorInput[] }) => void;
+  setStep4: (data: Partial<{ price: string; address: string; city: string; state: string }>) => void;
   setFrontElevation: (uri: string | null) => void;
   setRoomCaptureStatus: (roomId: string, status: CaptureStatus) => void;
   getRoomCaptureStatus: (roomId: string) => CaptureStatus;
@@ -44,6 +49,8 @@ const initialState = {
   area: '',
   address: '',
   city: '',
+  price: '',
+  state: '',
   floors: [] as FloorInput[],
   frontElevationUri: null as string | null,
   roomCaptureStatuses: [] as RoomCaptureState[],
@@ -67,6 +74,12 @@ export const useAddPropertyStore = create<AddPropertyState>((set, get) => ({
       address: data.address,
       city: data.city,
       floors: data.floors,
+    })),
+
+  setStep4: (data) =>
+    set((state) => ({
+      ...state,
+      ...data,
     })),
 
   setFrontElevation: (uri) => set({ frontElevationUri: uri }),

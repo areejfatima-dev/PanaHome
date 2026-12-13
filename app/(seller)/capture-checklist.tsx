@@ -244,6 +244,14 @@ export default function CaptureChecklist() {
             })}
           </View>
         ))}
+
+        {/* Navigation */}
+        <View className="flex-row gap-3 px-5 mt-8 mb-8">
+          <Link href="/(seller)/add-property/step-4-location" className="flex-1 py-4 bg-primary rounded-full items-center flex-row justify-center">
+            <Text className="text-on-primary font-semibold mr-2">Continue</Text>
+            <MaterialIcons name="chevron-right" size={20} color="#fff" />
+          </Link>
+        </View>
       </ScrollView>
     </View>
   );

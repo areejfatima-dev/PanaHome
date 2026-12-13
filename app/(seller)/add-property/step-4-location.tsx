@@ -1,13 +1,40 @@
 import { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
-import { Link } from 'expo-router';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { Link, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useAddPropertyStore } from '@/store/addPropertyStore';
+import { updateProperty } from '@/services/propertyService';
 
 const STEPS = ['Basic', 'Rooms', 'Photos', 'Location', 'Review'];
 const STEP = 4;
 
 export default function Step4Location() {
-  const [price, setPrice] = useState('');
+  const router = useRouter();
+  const { price, address, city, state, propertyId, setStep4 } = useAddPropertyStore();
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleNext() {
+    if (!propertyId) {
+      setError('Property not saved yet. Please complete the previous steps.');
+      return;
+    }
+    setIsSaving(true);
+    setError(null);
+    try {
+      await updateProperty(propertyId, {
+        price: Number(price.replace(/,/g, '')) || 0,
+        location: address,
+        city,
+        state,
+      } as any);
+      router.push('/(seller)/add-property/step-5-review');
+    } catch (e: any) {
+      setError(e?.message ?? 'Failed to save location and pricing. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   return (
     <View className="flex-1 bg-background">
@@ -44,7 +71,7 @@ export default function Step4Location() {
             <Text className="text-on-surface-variant font-semibold mr-2">$</Text>
             <TextInput
               value={price}
-              onChangeText={setPrice}
+              onChangeText={(v) => setStep4({ price: v })}
               placeholder="1,250,000"
               placeholderTextColor="#747780"
               keyboardType="numeric"
@@ -77,16 +104,18 @@ export default function Step4Location() {
           <TextInput
             placeholder="123 Skyline Avenue"
             placeholderTextColor="#747780"
+            value={address}
+            onChangeText={(v) => setStep4({ address: v })}
             className="bg-surface-container-low rounded-[14px] px-4 py-3.5 text-on-surface mb-4"
           />
           <View className="flex-row gap-3 mb-4">
             <View className="flex-1">
               <Text className="text-on-surface-variant text-sm font-semibold mb-2">City</Text>
-              <TextInput placeholder="New York" placeholderTextColor="#747780" className="bg-surface-container-low rounded-[14px] px-4 py-3.5 text-on-surface" />
+              <TextInput placeholder="New York" placeholderTextColor="#747780" value={city} onChangeText={(v) => setStep4({ city: v })} className="bg-surface-container-low rounded-[14px] px-4 py-3.5 text-on-surface" />
             </View>
             <View className="flex-1">
               <Text className="text-on-surface-variant text-sm font-semibold mb-2">State</Text>
-              <TextInput placeholder="NY" placeholderTextColor="#747780" className="bg-surface-container-low rounded-[14px] px-4 py-3.5 text-on-surface" />
+              <TextInput placeholder="NY" placeholderTextColor="#747780" value={state} onChangeText={(v) => setStep4({ state: v })} className="bg-surface-container-low rounded-[14px] px-4 py-3.5 text-on-surface" />
             </View>
           </View>
 
@@ -96,14 +125,31 @@ export default function Step4Location() {
           </TouchableOpacity>
         </View>
 
+        {error ? (
+          <View className="mx-5 mt-4 flex-row items-center gap-2 bg-error-container border border-error/40 rounded-[14px] px-4 py-3">
+            <MaterialIcons name="error-outline" size={18} color="#ba1a1a" />
+            <Text className="text-error text-sm flex-1">{error}</Text>
+          </View>
+        ) : null}
+
         <View className="flex-row gap-3 px-5 mt-8">
           <Link href="/(seller)/add-property/step-3-capture" className="flex-1 py-4 border-2 border-primary rounded-full items-center">
             <Text className="text-primary font-semibold">Back</Text>
           </Link>
-          <Link href="/(seller)/add-property/step-5-review" className="flex-1 py-4 bg-primary rounded-full items-center flex-row justify-center">
-            <Text className="text-on-primary font-semibold mr-2">Next</Text>
-            <MaterialIcons name="chevron-right" size={20} color="#fff" />
-          </Link>
+          <TouchableOpacity
+            onPress={handleNext}
+            disabled={isSaving}
+            className={`flex-1 py-4 bg-primary rounded-full items-center flex-row justify-center ${isSaving ? 'opacity-60' : ''}`}
+          >
+            {isSaving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Text className="text-on-primary font-semibold mr-2">Next</Text>
+                <MaterialIcons name="chevron-right" size={20} color="#fff" />
+              </>
+            )}
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </View>
