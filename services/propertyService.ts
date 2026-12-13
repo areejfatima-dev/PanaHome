@@ -453,3 +453,97 @@ export async function getPropertyStructure(propertyId: string): Promise<Property
     floors: floorsWithRooms,
   };
 }
+
+export interface PropertyImageRow {
+  id: string;
+  property_id: string;
+  image_url: string;
+  is_ar_image: boolean;
+  angle_index: number | null;
+  uploaded_at: string;
+}
+
+export interface PropertyImageWithUrl extends PropertyImageRow {
+  signed_url: string;
+}
+
+const PROPERTY_IMAGES_BUCKET = 'property-photos';
+
+export async function uploadPropertyPhoto(
+  propertyId: string,
+  fileUri: string,
+  options?: { contentType?: string }
+): Promise<string> {
+  const contentType = options?.contentType ?? 'image/jpeg';
+  const response = await fetch(fileUri);
+  const arrayBuffer = await response.arrayBuffer();
+  const path = `${propertyId}/${Date.now()}.jpg`;
+
+  const { error } = await supabase.storage
+    .from(PROPERTY_IMAGES_BUCKET)
+    .upload(path, arrayBuffer, { contentType, upsert: false });
+
+  if (error) {
+    throw error;
+  }
+
+  return path;
+}
+
+export async function addPropertyImage(
+  propertyId: string,
+  storagePath: string,
+  options: { isArImage: boolean; angleIndex?: number | null }
+): Promise<PropertyImageRow> {
+  const { data, error } = await supabase
+    .from('property_images')
+    .insert({
+      property_id: propertyId,
+      image_url: storagePath,
+      is_ar_image: options.isArImage,
+      angle_index: options.angleIndex ?? null,
+    })
+    .select('id, property_id, image_url, is_ar_image, angle_index, uploaded_at')
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as PropertyImageRow;
+}
+
+export async function getPropertyPhotoUrl(
+  storagePath: string,
+  expiresInSeconds = 3600
+): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from(PROPERTY_IMAGES_BUCKET)
+    .createSignedUrl(storagePath, expiresInSeconds);
+
+  if (error) {
+    throw error;
+  }
+
+  return data.signedUrl;
+}
+
+export async function getPropertyImages(propertyId: string): Promise<PropertyImageWithUrl[]> {
+  const { data, error } = await supabase
+    .from('property_images')
+    .select('id, property_id, image_url, is_ar_image, angle_index, uploaded_at')
+    .eq('property_id', propertyId)
+    .order('uploaded_at', { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  const rows = (data ?? []) as PropertyImageRow[];
+  return Promise.all(
+    rows.map(async (row) => ({
+      ...row,
+      signed_url: await getPropertyPhotoUrl(row.image_url),
+    }))
+  );
+}
