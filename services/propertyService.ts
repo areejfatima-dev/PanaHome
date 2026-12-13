@@ -14,6 +14,24 @@ function toDbPropertyType(type: string): string {
   return PROPERTY_TYPE_MAP[type?.trim().toLowerCase()] ?? 'apartment';
 }
 
+const PROPERTY_ROW_COLUMNS =
+  'id, seller_id, title, description, property_type, area, price, location, city, state, status, created_at';
+
+export interface PropertyRow {
+  id: string;
+  seller_id: string;
+  title: string;
+  description: string | null;
+  property_type: string;
+  area: number | null;
+  price: number;
+  location: string;
+  city: string | null;
+  state: string | null;
+  status: string;
+  created_at: string;
+}
+
 export async function getProperties(limit = 20): Promise<Property[]> {
   const { data, error } = await supabase
     .from('properties')
@@ -83,6 +101,55 @@ export async function deleteProperty(id: string): Promise<void> {
   if (error) {
     throw error;
   }
+}
+
+export async function getPropertiesByStatus(status: string): Promise<PropertyRow[]> {
+  const { data, error } = await supabase
+    .from('properties')
+    .select(PROPERTY_ROW_COLUMNS)
+    .eq('status', status)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as PropertyRow[];
+}
+
+export async function approveProperty(id: string): Promise<PropertyRow> {
+  const { data, error } = await supabase
+    .from('properties')
+    .update({ status: 'available', rejection_reason: null })
+    .eq('id', id)
+    .select(PROPERTY_ROW_COLUMNS)
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as PropertyRow;
+}
+
+export async function rejectProperty(id: string, reason: string): Promise<PropertyRow> {
+  const trimmed = reason?.trim() ?? '';
+  if (!trimmed) {
+    throw new Error('Rejection reason is required.');
+  }
+
+  const { data, error } = await supabase
+    .from('properties')
+    .update({ status: 'rejected', rejection_reason: trimmed })
+    .eq('id', id)
+    .select(PROPERTY_ROW_COLUMNS)
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as PropertyRow;
 }
 
 export async function searchProperties(query: string): Promise<Property[]> {
