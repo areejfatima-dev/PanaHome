@@ -40,6 +40,7 @@ export default function RootLayout() {
           <Stack.Screen name="(buyer)/favorites" />
           <Stack.Screen name="(buyer)/history" />
           <Stack.Screen name="(buyer)/schedule-appointment" />
+          <Stack.Screen name="(buyer)/my-appointments" />
           <Stack.Screen name="(buyer)/complaint-centre" />
           <Stack.Screen name="(buyer)/ar-walkthrough" />
           <Stack.Screen name="(buyer)/ar-furniture-placement" />

@@ -106,6 +106,16 @@ export default function Profile() {
           ))}
         </View>
 
+        <Link href="/(buyer)/my-appointments" asChild>
+          <TouchableOpacity className="mx-5 mt-3 bg-white rounded-[20px] shadow-sm border border-surface-container-low flex-row items-center px-5 py-4">
+            <View className="w-9 h-9 bg-surface-container-low rounded-[10px] items-center justify-center mr-4">
+              <MaterialIcons name="event-note" size={20} color="#835400" />
+            </View>
+            <Text className="flex-1 text-primary font-semibold">My Appointments</Text>
+            <MaterialIcons name="chevron-right" size={20} color="#44474f" />
+          </TouchableOpacity>
+        </Link>
+
         {/* Activity */}
         <Text className="px-5 mt-7 text-[18px] font-bold text-primary mb-3">Activity</Text>
         <View className="flex-row flex-wrap px-5 gap-3">
